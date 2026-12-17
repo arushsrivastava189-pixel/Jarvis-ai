@@ -335,7 +335,13 @@ class JarvisVoiceEngine(context: Context) {
             _partialTranscript.value = ""
             _rmsLevel.value = 0f
 
-            val recognizer = SpeechRecognizer.createSpeechRecognizer(appContext)
+            val recognizer = runCatching {
+                SpeechRecognizer.createSpeechRecognizer(appContext)
+            }.getOrNull()
+            if (recognizer == null) {
+                _voiceErrors.tryEmit("Speech recognizer could not bind on this device. Please type your message below.")
+                return@post
+            }
             speechRecognizer = recognizer
             recognizer.setRecognitionListener(object : RecognitionListener {
                 override fun onReadyForSpeech(params: Bundle?) {

@@ -67,3 +67,20 @@ fun configureAppCheck(context: Context, intent: Intent?) {
         Log.e(TAG, "Failed to initialize Firebase App Check", e)
     }
 }
+
+fun isFirebaseConfigured(context: Context): Boolean {
+    if (FirebaseApp.getApps(context).isNotEmpty()) return true
+    return runCatching { FirebaseApp.initializeApp(context) != null }.getOrDefault(false)
+}
+
+fun safeAuthOrNull(): com.google.firebase.auth.FirebaseAuth? =
+    runCatching {
+        FirebaseApp.getInstance()
+        com.google.firebase.auth.FirebaseAuth.getInstance()
+    }.getOrNull()
+
+fun safeFirestoreOrNull(databaseId: String): com.google.firebase.firestore.FirebaseFirestore? =
+    runCatching {
+        FirebaseApp.getInstance()
+        com.google.firebase.firestore.FirebaseFirestore.getInstance(databaseId)
+    }.getOrNull()

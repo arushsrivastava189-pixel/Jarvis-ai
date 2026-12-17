@@ -9,6 +9,8 @@ import com.example.ai.JarvisAiService
 import com.example.ai.JarvisAiStreamEvent
 import com.example.ai.JarvisStructuredReply
 import com.example.ai.JarvisTaskAction
+import com.example.ai.isFirebaseConfigured
+import com.example.ai.safeAuthOrNull
 import com.example.data.JarvisPreferencesRepository
 import com.example.data.JarvisSettings
 import com.example.data.JarvisTask
@@ -19,10 +21,8 @@ import com.example.overlay.JarvisOverlayService
 import com.example.ui.components.ReactorMode
 import com.example.voice.JarvisVoiceEngine
 import com.example.voice.VoiceOption
-import com.google.firebase.Firebase
 import com.google.firebase.ai.type.Content
 import com.google.firebase.ai.type.content
-import com.google.firebase.auth.auth
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -231,9 +231,10 @@ class JarvisViewModel @JvmOverloads constructor(
         activeAiJob?.cancel()
         voiceEngine.stopSpeaking()
 
+        val appContext = getApplication<Application>()
         val settings = _uiState.value.settings
         val honorific = settings.honorific
-        val isSignedIn = Firebase.auth.currentUser != null
+        val isSignedIn = safeAuthOrNull()?.currentUser != null
 
         _uiState.update { state ->
             state.copy(
@@ -244,6 +245,30 @@ class JarvisViewModel @JvmOverloads constructor(
                 liveJarvisSubtitle = "",
                 transcriptHistory = state.transcriptHistory + ChatTurn(isUser = true, text = query),
             )
+        }
+
+        if (!isFirebaseConfigured(appContext)) {
+            val localCmd = DeviceActionExecutor.tryExecuteLocalCommand(appContext, query, honorific)
+            val replyText = localCmd?.first
+                ?: "Cloud AI isn't linked in this APK build yet, $honorific. Local app launch commands like \"open YouTube\" still work, or export the APK from AI Studio / add GOOGLE_SERVICES_JSON to GitHub Secrets for full Gemini AI."
+            val launchError = localCmd?.second?.takeIf { !it.launched }?.message
+            _uiState.update { state ->
+                state.copy(
+                    isStreamingReply = false,
+                    liveJarvisSubtitle = replyText,
+                    errorMessage = launchError,
+                    transcriptHistory = state.transcriptHistory + ChatTurn(isUser = false, text = replyText),
+                    reactorMode = when {
+                        launchError != null -> ReactorMode.ERROR
+                        state.settings.isMuted -> ReactorMode.IDLE
+                        else -> ReactorMode.SPEAKING
+                    },
+                )
+            }
+            if (!settings.isMuted) {
+                voiceEngine.speak(replyText)
+            }
+            return
         }
 
         val historySnapshot = conversationHistory.toList()

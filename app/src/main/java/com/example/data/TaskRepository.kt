@@ -3,10 +3,10 @@ package com.example.data
 import android.content.Context
 import androidx.annotation.Keep
 import com.example.R
-import com.google.firebase.Firebase
+import com.example.ai.safeAuthOrNull
+import com.example.ai.safeFirestoreOrNull
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.auth
 import com.google.firebase.firestore.DocumentId
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
@@ -62,25 +62,30 @@ data class JarvisTask(
 )
 
 class TaskRepository(
-    private val db: FirebaseFirestore,
-    private val auth: FirebaseAuth = Firebase.auth,
+    private val db: FirebaseFirestore?,
+    private val auth: FirebaseAuth? = safeAuthOrNull(),
 ) {
     constructor(context: Context) : this(
-        FirebaseFirestore.getInstance(
+        db = safeFirestoreOrNull(
             context.applicationContext.getString(R.string.firestore_database_id)
-        )
+        ),
+        auth = safeAuthOrNull(),
     )
 
+    private fun requireDb(): FirebaseFirestore =
+        db ?: throw IllegalStateException("Cloud database is not configured in this APK build.")
+
     private fun requireUserId(): String =
-        auth.currentUser?.uid
+        auth?.currentUser?.uid
             ?: throw IllegalStateException("User must be signed in with Google before accessing tasks.")
 
     fun observeTasks(userId: String): Flow<List<JarvisTask>> = flow {
+        val firestore = requireDb()
         val uid = requireUserId()
         check(uid == userId) { "Authenticated user mismatch." }
         val path = "users/$uid/tasks"
         emitAll(
-            db.collection("users")
+            firestore.collection("users")
                 .document(uid)
                 .collection("tasks")
                 .snapshots()
@@ -99,7 +104,7 @@ class TaskRepository(
                         .firstOrNull()
                     if (firestoreError == null && error is CancellationException) throw error
                     val exceptionToLog = firestoreError ?: (error as? Exception)
-                    if (exceptionToLog != null && auth.currentUser?.uid == uid) {
+                    if (exceptionToLog != null && auth?.currentUser?.uid == uid) {
                         handleFirestoreError(exceptionToLog, OperationType.LIST, path)
                     }
                     throw error
@@ -113,15 +118,16 @@ class TaskRepository(
         priority: TaskPriority = TaskPriority.NORMAL,
         category: TaskCategory = TaskCategory.GENERAL,
     ): Result<Unit> {
-        val uidHint = auth.currentUser?.uid ?: "unauthenticated"
+        val uidHint = auth?.currentUser?.uid ?: "unauthenticated"
         var docPath = "users/$uidHint/tasks"
         return try {
+            val firestore = requireDb()
             val uid = requireUserId()
             val cleanTitle = title.trim().take(140)
             require(cleanTitle.isNotEmpty()) { "Task title cannot be empty." }
             val cleanNotes = notes.trim().take(400)
 
-            val docRef = db.collection("users").document(uid).collection("tasks").document()
+            val docRef = firestore.collection("users").document(uid).collection("tasks").document()
             docPath = docRef.path
 
             val payload = mapOf(
@@ -145,12 +151,13 @@ class TaskRepository(
     }
 
     suspend fun setTaskCompleted(taskId: String, completed: Boolean): Result<Unit> {
-        val uidHint = auth.currentUser?.uid ?: "unauthenticated"
+        val uidHint = auth?.currentUser?.uid ?: "unauthenticated"
         var docPath = "users/$uidHint/tasks/$taskId"
         return try {
+            val firestore = requireDb()
             val uid = requireUserId()
             require(taskId.isNotBlank()) { "Task ID must not be blank." }
-            val docRef = db.collection("users").document(uid).collection("tasks").document(taskId)
+            val docRef = firestore.collection("users").document(uid).collection("tasks").document(taskId)
             docPath = docRef.path
             docRef.update(
                 mapOf(
@@ -168,12 +175,13 @@ class TaskRepository(
     }
 
     suspend fun deleteTask(taskId: String): Result<Unit> {
-        val uidHint = auth.currentUser?.uid ?: "unauthenticated"
+        val uidHint = auth?.currentUser?.uid ?: "unauthenticated"
         var docPath = "users/$uidHint/tasks/$taskId"
         return try {
+            val firestore = requireDb()
             val uid = requireUserId()
             require(taskId.isNotBlank()) { "Task ID must not be blank." }
-            val docRef = db.collection("users").document(uid).collection("tasks").document(taskId)
+            val docRef = firestore.collection("users").document(uid).collection("tasks").document(taskId)
             docPath = docRef.path
             docRef.delete().await()
             Result.success(Unit)

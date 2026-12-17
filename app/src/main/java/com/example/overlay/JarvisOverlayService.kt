@@ -38,15 +38,15 @@ import com.example.R
 import com.example.ai.JarvisAiService
 import com.example.ai.JarvisAiStreamEvent
 import com.example.ai.JarvisTaskAction
+import com.example.ai.isFirebaseConfigured
+import com.example.ai.safeAuthOrNull
+import com.example.ai.safeFirestoreOrNull
 import com.example.data.JarvisPreferencesRepository
 import com.example.data.JarvisSettings
 import com.example.data.TaskRepository
 import com.example.device.DeviceActionExecutor
 import com.example.device.DeviceActionResult
 import com.example.voice.JarvisVoiceEngine
-import com.google.firebase.Firebase
-import com.google.firebase.auth.auth
-import com.google.firebase.firestore.FirebaseFirestore
 import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -101,19 +101,24 @@ class JarvisOverlayService : Service() {
         preferences = JarvisPreferencesRepository(applicationContext)
         voiceEngine = JarvisVoiceEngine(applicationContext)
         aiService = JarvisAiService()
-        val db = FirebaseFirestore.getInstance(getString(R.string.firestore_database_id))
-        taskRepository = TaskRepository(db)
+        val db = safeFirestoreOrNull(getString(R.string.firestore_database_id))
+        taskRepository = TaskRepository(db, safeAuthOrNull())
 
         createNotificationChannel()
         val notification = buildNotification()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            startForeground(
-                NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE,
-            )
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                startForeground(
+                    NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE,
+                )
+            } else {
+                startForeground(NOTIFICATION_ID, notification)
+            }
+        } catch (e: Exception) {
+            stopSelf()
+            return
         }
 
         setupFloatingViews()
@@ -200,7 +205,30 @@ class JarvisOverlayService : Service() {
         userLineText?.text = "${currentSettings.honorific.uppercase()}: $clean"
         jarvisReplyText?.text = "Processing telemetry…"
 
-        val signedIn = Firebase.auth.currentUser != null
+        if (!isFirebaseConfigured(applicationContext)) {
+            val localCmd = DeviceActionExecutor.tryExecuteLocalCommand(
+                applicationContext,
+                clean,
+                currentSettings.honorific,
+            )
+            val replyText = localCmd?.first
+                ?: "Cloud AI isn't linked in this APK build, ${currentSettings.honorific}. Try \"open YouTube\" or export the APK from AI Studio for full Gemini AI."
+            jarvisReplyText?.text = replyText
+            if (localCmd?.second?.launched == true) {
+                statusBadge?.text = if (currentSettings.isMuted) "STANDBY" else "SPEAKING"
+                toggleExpandedPanel(show = false)
+            } else if (localCmd?.second?.launched == false) {
+                statusBadge?.text = "ALERT"
+            } else {
+                statusBadge?.text = "OFFLINE"
+            }
+            if (!currentSettings.isMuted) {
+                voiceEngine.speak(replyText)
+            }
+            return
+        }
+
+        val signedIn = safeAuthOrNull()?.currentUser != null
 
         activeAiJob = serviceScope.launch {
             try {
@@ -334,7 +362,7 @@ class JarvisOverlayService : Service() {
                     if (abs(dx) > 10 || abs(dy) > 10) moved = true
                     params.x = initialX + dx
                     params.y = initialY + dy
-                    windowManager.updateViewLayout(bubbleView, params)
+                    runCatching { windowManager.updateViewLayout(bubbleView, params) }
                     true
                 }
 
@@ -575,7 +603,7 @@ class JarvisOverlayService : Service() {
         )
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_jarvis_notif)
             .setContentTitle("J.A.R.V.I.S. Floating HUD Active")
             .setContentText("Tap the floating orb anytime while gaming or browsing.")
             .setContentIntent(openIntent)

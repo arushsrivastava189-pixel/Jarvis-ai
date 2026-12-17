@@ -97,6 +97,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.R
+import com.example.ai.safeAuthOrNull
+import com.example.ai.safeFirestoreOrNull
 import com.example.data.LanguageCatalog
 import com.example.data.TaskRepository
 import com.example.overlay.JarvisOverlayService
@@ -121,10 +123,7 @@ import com.example.ui.theme.HudTextMuted
 import com.example.ui.theme.HudTextPrimary
 import com.example.ui.theme.HudTextSecondary
 import com.example.ui.theme.HudVoid
-import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.auth
-import com.google.firebase.firestore.FirebaseFirestore
 import java.util.Locale
 
 enum class HudTab {
@@ -142,11 +141,16 @@ fun JarvisScreen(
     val haptic = LocalHapticFeedback.current
     val keyboardController = LocalSoftwareKeyboardController.current
 
-    var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
-    DisposableEffect(Unit) {
-        val listener = FirebaseAuth.AuthStateListener { auth -> currentUser = auth.currentUser }
-        Firebase.auth.addAuthStateListener(listener)
-        onDispose { Firebase.auth.removeAuthStateListener(listener) }
+    val firebaseAuth = remember { safeAuthOrNull() }
+    var currentUser by remember { mutableStateOf(firebaseAuth?.currentUser) }
+    DisposableEffect(firebaseAuth) {
+        if (firebaseAuth == null) {
+            onDispose {}
+        } else {
+            val listener = FirebaseAuth.AuthStateListener { auth -> currentUser = auth.currentUser }
+            firebaseAuth.addAuthStateListener(listener)
+            onDispose { firebaseAuth.removeAuthStateListener(listener) }
+        }
     }
 
     // Scoped TasksViewModel only created when signed in
@@ -160,8 +164,8 @@ fun JarvisScreen(
                     initializer {
                         val app = checkNotNull(this[APPLICATION_KEY])
                         val dbId = app.getString(R.string.firestore_database_id)
-                        val db = FirebaseFirestore.getInstance(dbId)
-                        TasksViewModel(TaskRepository(db), uid)
+                        val db = safeFirestoreOrNull(dbId)
+                        TasksViewModel(TaskRepository(db, firebaseAuth), uid)
                     }
                 },
             )
@@ -486,7 +490,7 @@ fun JarvisScreen(
                     ) {
                         if (signedInUser == null || tasksViewModel == null) {
                             TasksSignInGate(
-                                onAuthSuccess = { currentUser = Firebase.auth.currentUser },
+                                onAuthSuccess = { currentUser = safeAuthOrNull()?.currentUser },
                             )
                         } else {
                             TasksWorkspace(
@@ -555,7 +559,10 @@ private fun HudTopBar(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -564,6 +571,8 @@ private fun HudTopBar(
                     text = stringResource(R.string.app_name),
                     style = MaterialTheme.typography.headlineSmall,
                     color = ArcCyanBright,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 StatusTelemetryPill(mode = reactorMode)
             }
@@ -575,6 +584,8 @@ private fun HudTopBar(
                     text = stringResource(R.string.hud_subtitle),
                     style = MaterialTheme.typography.labelSmall,
                     color = HudTextMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Surface(
                     color = HudPanelElevated,

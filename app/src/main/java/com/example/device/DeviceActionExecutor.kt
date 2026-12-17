@@ -158,6 +158,46 @@ object DeviceActionExecutor {
         return if (result.launched) result else launchIntent(context, Intent(Settings.ACTION_SETTINGS), "Settings")
     }
 
+    fun tryExecuteLocalCommand(
+        context: Context,
+        rawQuery: String,
+        honorific: String,
+    ): Pair<String, DeviceActionResult>? {
+        val stripped = rawQuery.trim()
+            .replace(Regex("^(hey\\s+|ok\\s+|okay\\s+)?j\\.?a\\.?r\\.?v\\.?i\\.?s\\.?[,:\\s]*", RegexOption.IGNORE_CASE), "")
+            .trim()
+        val lower = stripped.lowercase()
+        return when {
+            lower.startsWith("open ") || lower.startsWith("launch ") || lower.startsWith("start ") -> {
+                val target = stripped.substringAfter(" ").trim()
+                if (target.isEmpty()) return null
+                val res = if (target.contains(".") && !target.contains(" ")) {
+                    openUrl(context, target)
+                } else {
+                    openApp(context, target)
+                }
+                val reply = if (res.launched) {
+                    "Opening $target for you now, $honorific."
+                } else {
+                    res.message ?: "Unable to open $target, $honorific."
+                }
+                reply to res
+            }
+            lower.startsWith("search ") || lower.startsWith("google ") -> {
+                val q = stripped.substringAfter(" ").trim()
+                if (q.isEmpty()) return null
+                val res = webSearch(context, q)
+                val reply = if (res.launched) {
+                    "Searching for $q now, $honorific."
+                } else {
+                    res.message ?: "Unable to search right now, $honorific."
+                }
+                reply to res
+            }
+            else -> null
+        }
+    }
+
     private fun launchIntent(context: Context, intent: Intent, label: String): DeviceActionResult {
         return try {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
