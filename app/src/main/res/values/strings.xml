@@ -1,3 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">J.A.R.V.I.S.</string>
+    <string name="hud_subtitle">MARK VII NEURAL INTERFACE</string>
+    <string name="status_standby">STANDBY</string>
+    <string name="status_listening">LISTENING</string>
+    <string name="status_processing">ANALYZING</string>
+    <string name="status_speaking">SPEAKING</string>
+    <string name="status_error">ALERT</string>
+    <string name="tap_orb_hint">Tap the Arc Reactor to speak</string>
+    <string name="tap_orb_listening">Listening… tap to stop</string>
+    <string name="tap_orb_processing">Processing telemetry…</string>
+    <string name="tap_orb_speaking">Speaking… tap to interrupt</string>
+    <string name="command_input_hint">Issue a command or ask a question…</string>
+    <string name="send_command_cd">Send command</string>
+    <string name="mute_voice_cd">Mute voice output</string>
+    <string name="unmute_voice_cd">Unmute voice output</string>
+    <string name="settings_cd">Open J.A.R.V.I.S. settings</string>
+    <string name="clear_history_cd">Clear conversation memory</string>
+    <string name="arc_reactor_cd">J.A.R.V.I.S. Arc Reactor voice trigger</string>
+    <string name="label_you">SIR</string>
+    <string name="label_jarvis">J.A.R.V.I.S.</string>
+    <string name="welcome_message">All systems nominal, Sir. How may I be of assistance today?</string>
+    <string name="mic_permission_rationale">Microphone access is required for voice commands. You can also type below at any time.</string>
+    <string name="settings_title">J.A.R.V.I.S. CALIBRATION</string>
+    <string name="settings_ai_status_title">Gemini Neural Core</string>
+    <string name="settings_ai_status_desc">Connected securely via Firebase AI Logic &amp; App Check (no API key required).</string>
+    <string name="settings_voice_output">Voice Synthesis</string>
+    <string name="settings_voice_pitch">Vocal Pitch</string>
+    <string name="settings_speech_rate">Cadence Speed</string>
+    <string name="settings_voice_profile">British / System Voice</string>
+    <string name="settings_honorific">Address User As</string>
+    <string name="settings_test_voice">Test Voice</string>
+    <string name="settings_clear_memory">Purge Memory Log</string>
+    <string name="settings_done">Done</string>
 </resources>

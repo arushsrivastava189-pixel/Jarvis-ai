@@ -1,0 +1,63 @@
+{
+  "entities": {
+    "JarvisTask": {
+      "title": "JarvisTask",
+      "description": "A user-owned mission/task managed via J.A.R.V.I.S. voice or HUD interface.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "title": {
+          "type": "string",
+          "description": "Task title (1 to 140 characters)."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional notes (up to 400 characters)."
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["LOW", "NORMAL", "HIGH", "CRITICAL"],
+          "description": "Tactical priority level."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["GENERAL", "WORK", "PERSONAL", "GAMING", "STUDY"],
+          "description": "Task category."
+        },
+        "completed": {
+          "type": "boolean",
+          "description": "Whether the task is finished."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "notes",
+        "priority",
+        "category",
+        "completed",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/JarvisTask" },
+      "description": "User-isolated tasks managed by J.A.R.V.I.S. voice commands or manual HUD input."
+    }
+  }
+}
