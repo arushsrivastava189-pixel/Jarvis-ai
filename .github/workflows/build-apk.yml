@@ -66,6 +66,8 @@ jobs:
 
       - name: Set up Gradle & caching
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.3.1"
 
       - name: Prepare signing keystore
         run: |
@@ -80,17 +82,20 @@ jobs:
             echo "Generated fallback debug.keystore"
           fi
 
-      - name: Grant execute permission for Gradle wrapper
-        run: chmod +x gradlew
-
       - name: Ensure output staging directory
         run: mkdir -p dist
 
       - name: Build Debug APK
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_variant == 'debug' || inputs.build_variant == 'both' }}
         run: |
-          ./gradlew :app:assembleDebug --no-daemon --stacktrace
-          cp app/build/outputs/apk/debug/app-debug.apk dist/JARVIS-debug.apk
+          GRADLE_CMD="gradle"
+          if [ -f ./gradlew ]; then
+            chmod +x ./gradlew
+            GRADLE_CMD="./gradlew"
+          fi
+          "$GRADLE_CMD" :app:assembleDebug --no-daemon --stacktrace
+          APK_PATH=$(find app/build/outputs/apk/debug -name "*.apk" | head -n1)
+          cp "$APK_PATH" dist/JARVIS-debug.apk
 
       - name: Decode Release Keystore (if configured)
         id: release_keystore
@@ -112,8 +117,14 @@ jobs:
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          ./gradlew :app:assembleRelease --no-daemon --stacktrace
-          cp app/build/outputs/apk/release/app-release.apk dist/JARVIS-release.apk
+          GRADLE_CMD="gradle"
+          if [ -f ./gradlew ]; then
+            chmod +x ./gradlew
+            GRADLE_CMD="./gradlew"
+          fi
+          "$GRADLE_CMD" :app:assembleRelease --no-daemon --stacktrace
+          APK_PATH=$(find app/build/outputs/apk/release -name "*.apk" | head -n1)
+          cp "$APK_PATH" dist/JARVIS-release.apk
 
       - name: Generate APK checksums & build summary
         run: |
